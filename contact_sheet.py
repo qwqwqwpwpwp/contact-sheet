@@ -1,10 +1,10 @@
-"""把几张静帧拼成一张带编号的缩略图总览，方便一次检查脸、发色、道具、左右是否画反。
+"""Combine stills into a numbered contact sheet, to check faces, hair color, props and whether left and right are reversed at a glance.
 
     python -I contact_sheet.py out.jpg stills/S01.png stills/S02.png ...
-    python -I contact_sheet.py out.jpg --dir stills S01 S02 S03      # 只写编号，自动补 .png
-    python -I contact_sheet.py out.jpg --dir stills --cols 4 --width 400 "S0*.png"   # 支持通配
+    python -I contact_sheet.py out.jpg --dir stills S01 S02 S03      # IDs only; .png is added
+    python -I contact_sheet.py out.jpg --dir stills --cols 4 --width 400 "S0*.png"   # wildcards work
 
-只用 Pillow，不依赖 ffmpeg。
+Uses Pillow only; no ffmpeg needed.
 """
 import argparse
 import glob
@@ -23,7 +23,7 @@ def resolve(items, base):
         if any(c in str(p) for c in "*?["):
             hits = sorted(h for h in glob.glob(str(p)) if Path(h).is_file())
             if not hits:
-                sys.exit(f"没有匹配到图片: {p}")
+                sys.exit(f"no images match: {p}")
             out += [Path(h) for h in hits]
         else:
             out.append(p)
@@ -42,26 +42,26 @@ def label_font(size):
 def positive_int(x):
     v = int(x)
     if v <= 0:
-        raise argparse.ArgumentTypeError("要求正整数")
+        raise argparse.ArgumentTypeError("must be a positive integer")
     return v
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="静帧缩略图总览")
+    ap = argparse.ArgumentParser(description="Contact sheet of stills")
     ap.add_argument("out")
-    ap.add_argument("images", nargs="+", help="图片路径，或配合 --dir 只写编号")
-    ap.add_argument("--dir", help="图片所在目录")
+    ap.add_argument("images", nargs="+", help="image paths, or image IDs when using --dir")
+    ap.add_argument("--dir", help="folder containing the images")
     ap.add_argument("--cols", type=positive_int, default=3)
-    ap.add_argument("--width", type=positive_int, default=560, help="每格宽度（高度按 16:9）")
+    ap.add_argument("--width", type=positive_int, default=560, help="tile width in pixels (tiles are 16:9)")
     a = ap.parse_args()
 
     paths = resolve(a.images, a.dir)
     if not paths:
-        sys.exit("没有匹配到图片")
+        sys.exit("no images matched")
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
-        sys.exit("找不到: " + ", ".join(missing))
+        sys.exit("image files not found: " + ", ".join(missing))
     tw, gap = a.width, 6
     th = round(tw * 9 / 16)
     rows = -(-len(paths) // a.cols)
@@ -76,7 +76,7 @@ def main():
         sheet.paste(im, (gap + (k % a.cols) * (tw + gap), gap + (k // a.cols) * (th + gap)))
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     sheet.convert("RGB").save(a.out, quality=88)
-    print(f"{a.out}  ({len(paths)} 张, {a.cols}x{rows})")
+    print(f"{a.out}  ({len(paths)} images, {a.cols}x{rows})")
 
 
 if __name__ == "__main__":
